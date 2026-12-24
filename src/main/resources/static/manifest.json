@@ -1,0 +1,10 @@
+{
+  "name": "Kelime Kutusu - Günlük İngilizce",
+  "short_name": "Kelime Kutusu",
+  "description": "Çocuklar için günlük 10 İngilizce kelime ezberleme uygulaması",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f8ff",
+  "theme_color": "#4f46e5",
+  "lang": "tr"
+}
