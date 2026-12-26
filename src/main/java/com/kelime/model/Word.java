@@ -1,12 +1,11 @@
 package com.kelime.model;
 
 import jakarta.persistence.*;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "words", indexes = {
-        @Index(name = "idx_words_study_date", columnList = "studyDate")
+        @Index(name = "idx_words_pack_id", columnList = "pack_id")
 })
 public class Word {
 
@@ -23,8 +22,9 @@ public class Word {
     @Column(length = 16)
     private String emoji;
 
-    @Column(nullable = false)
-    private LocalDate studyDate;
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "pack_id", nullable = false)
+    private WordPack pack;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -32,20 +32,17 @@ public class Word {
     public Word() {
     }
 
-    public Word(String english, String turkish, String emoji, LocalDate studyDate) {
+    public Word(String english, String turkish, String emoji, WordPack pack) {
         this.english = english;
         this.turkish = turkish;
         this.emoji = emoji;
-        this.studyDate = studyDate;
+        this.pack = pack;
     }
 
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
-        }
-        if (this.studyDate == null) {
-            this.studyDate = LocalDate.now();
         }
     }
 
@@ -81,12 +78,12 @@ public class Word {
         this.emoji = emoji;
     }
 
-    public LocalDate getStudyDate() {
-        return studyDate;
+    public WordPack getPack() {
+        return pack;
     }
 
-    public void setStudyDate(LocalDate studyDate) {
-        this.studyDate = studyDate;
+    public void setPack(WordPack pack) {
+        this.pack = pack;
     }
 
     public LocalDateTime getCreatedAt() {

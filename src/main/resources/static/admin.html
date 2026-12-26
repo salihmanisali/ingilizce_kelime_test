@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#4f46e5">
-    <title>Kelime Yönetimi - Kelime Kutusu</title>
+    <title>Ayarlar ve Kelime Yönetimi - Kelime Kutusu</title>
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -14,90 +14,129 @@
         <button type="button" class="btn btn-outline btn-sm hidden" id="logoutBtn">Çıkış</button>
     </header>
 
-    <!-- Giriş Kartı -->
-    <section class="card" id="loginCard">
-        <h2>🔐 Yönetici Girişi</h2>
-        <p style="font-size: 14px; color: var(--muted); margin-top: 0;">
-            Kelime eklemek veya düzenlemek için yönetici şifresini girin.
-        </p>
-        <form id="loginForm">
-            <div class="form-group">
-                <label for="adminPasswordInput">Yönetici Şifresi</label>
-                <input type="password" id="adminPasswordInput" class="input" placeholder="Şifre (varsayılan: 1234)" required>
-            </div>
-            <button type="submit" class="btn btn-primary">Giriş Yap</button>
-        </form>
-    </section>
-
-    <!-- Yönetim Paneli -->
-    <div id="adminPanel" class="hidden">
-        <!-- Tekli Kelime Ekle / Düzenle -->
-        <section class="card">
-            <h2 id="formTitle">➕ Yeni Kelime Ekle</h2>
-            <form id="wordForm">
-                <input type="hidden" id="editWordId">
-                <div class="form-group">
-                    <label for="englishInput">İngilizce Kelime</label>
-                    <input type="text" id="englishInput" class="input" placeholder="Örn: butterfly" required maxlength="120">
-                </div>
-                <div class="form-group">
-                    <label for="turkishInput">Türkçe Karşılığı</label>
-                    <input type="text" id="turkishInput" class="input" placeholder="Örn: kelebek" required maxlength="120">
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="dateInput">Çalışma Günü</label>
-                        <input type="date" id="dateInput" class="input" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="emojiInput">Emoji</label>
-                        <input type="text" id="emojiInput" class="input" placeholder="🦋" maxlength="16">
-                    </div>
-                </div>
-                <div style="display: flex; gap: 8px;">
-                    <button type="submit" class="btn btn-primary" id="saveWordBtn">Kaydet</button>
-                    <button type="button" class="btn btn-outline hidden" id="cancelEditBtn" style="width: 45%;">İptal</button>
-                </div>
-            </form>
-        </section>
-
-        <!-- Toplu Kelime Ekle -->
-        <section class="card">
-            <h2>📋 Toplu Kelime Ekle</h2>
-            <p style="font-size: 13px; color: var(--muted); margin-top: 0;">
-                Her satıra bir kelime yazın: <code>apple = elma</code> veya <code>apple = elma = 🍎</code>
+    <div class="app-main">
+        <!-- Giriş Kartı -->
+        <section class="card" id="loginCard">
+            <h2>🔐 Yönetici Girişi</h2>
+            <p style="font-size: 14px; color: var(--muted); margin-top: 0;">
+                Paket ve kelime yönetimi veya önbellek temizleme için yönetici şifresini girin.
             </p>
-            <form id="bulkForm">
+            <form id="loginForm">
                 <div class="form-group">
-                    <label for="bulkText">Kelime Listesi</label>
-                    <textarea id="bulkText" class="textarea" placeholder="book = kitap = 📖&#10;pencil = kalem = ✏️&#10;school = okul = 🏫" required></textarea>
+                    <label for="adminPasswordInput">Yönetici Şifresi</label>
+                    <input type="password" id="adminPasswordInput" class="input" placeholder="Şifre (varsayılan: 1234)" required>
                 </div>
-                <div class="form-group">
-                    <label for="bulkDateInput">Başlangıç Günü</label>
-                    <input type="date" id="bulkDateInput" class="input" required>
-                </div>
-                <label class="checkbox-row" for="autoSplitCheckbox">
-                    <input type="checkbox" id="autoSplitCheckbox" checked>
-                    Her 10 kelimeyi sonraki günlere otomatik dağıt
-                </label>
-                <button type="submit" class="btn btn-accent">Toplu Ekle</button>
+                <button type="submit" class="btn btn-primary">Giriş Yap</button>
             </form>
         </section>
 
-        <!-- Kayıtlı Kelimeler -->
-        <section class="card">
-            <h2>📚 Kayıtlı Kelimeler</h2>
-            <div class="form-group">
-                <label for="dateFilterSelect">Güne Göre Filtrele</label>
-                <select id="dateFilterSelect" class="select">
-                    <option value="">Tüm Günler</option>
-                </select>
-            </div>
-            <div class="word-list" id="adminWordList">
-                <div class="empty-box">Yükleniyor...</div>
-            </div>
-        </section>
+        <!-- Yönetim Paneli -->
+        <div id="adminPanel" class="hidden">
+            <!-- Sistem & Cache Menüsü -->
+            <section class="card">
+                <h2>⚙️ Sistem &amp; Önbellek (Cache)</h2>
+                <p style="font-size: 13px; color: var(--muted); margin-top: 0;">
+                    Veritabanına doğrudan (DBeaver/SQL ile) değişiklik yaptıysanız aşağıdaki butonla uygulama önbelleğini temizleyebilirsiniz.
+                </p>
+                <button type="button" class="btn btn-warning" id="evictCacheBtn">🧹 Önbelleği Temizle (Cache Evict)</button>
+            </section>
+
+            <!-- Paket Yönetimi -->
+            <section class="card">
+                <h2 id="packFormTitle">📦 Yeni Paket Oluştur</h2>
+                <form id="packForm">
+                    <input type="hidden" id="editPackId">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="packNameInput">Paket Adı</label>
+                            <input type="text" id="packNameInput" class="input" placeholder="Örn: Fiiller 1, Aylar, Günler" required maxlength="100">
+                        </div>
+                        <div class="form-group">
+                            <label for="packEmojiInput">Emoji</label>
+                            <input type="text" id="packEmojiInput" class="input" placeholder="🏃" maxlength="16">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="packOrderInput">Sıra No (isteğe bağlı)</label>
+                        <input type="number" id="packOrderInput" class="input" placeholder="1, 2, 3...">
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button type="submit" class="btn btn-primary" id="savePackBtn">Paket Ekle</button>
+                        <button type="button" class="btn btn-outline hidden" id="cancelPackEditBtn" style="width: 45%;">İptal</button>
+                    </div>
+                </form>
+
+                <div class="word-list" id="adminPackList" style="margin-top: 14px;"></div>
+            </section>
+
+            <!-- Tekli Kelime Ekle / Düzenle -->
+            <section class="card">
+                <h2 id="formTitle">➕ Yeni Kelime Ekle</h2>
+                <form id="wordForm">
+                    <input type="hidden" id="editWordId">
+                    <div class="form-group">
+                        <label for="wordPackSelect">Paket</label>
+                        <select id="wordPackSelect" class="select" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="englishInput">İngilizce Kelime</label>
+                        <input type="text" id="englishInput" class="input" placeholder="Örn: butterfly" required maxlength="120">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="turkishInput">Türkçe Karşılığı</label>
+                            <input type="text" id="turkishInput" class="input" placeholder="Örn: kelebek" required maxlength="120">
+                        </div>
+                        <div class="form-group">
+                            <label for="emojiInput">Emoji</label>
+                            <input type="text" id="emojiInput" class="input" placeholder="🦋" maxlength="16">
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button type="submit" class="btn btn-primary" id="saveWordBtn">Kaydet</button>
+                        <button type="button" class="btn btn-outline hidden" id="cancelEditBtn" style="width: 45%;">İptal</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Toplu Kelime Ekle -->
+            <section class="card">
+                <h2>📋 Pakete Toplu Kelime Ekle</h2>
+                <p style="font-size: 13px; color: var(--muted); margin-top: 0;">
+                    Her satıra bir kelime yazın: <code>apple = elma</code> veya <code>apple = elma = 🍎</code>. Kelime sayısı sınırı yoktur (7, 10, 12...).
+                </p>
+                <form id="bulkForm">
+                    <div class="form-group">
+                        <label for="bulkPackSelect">Hedef Paket</label>
+                        <select id="bulkPackSelect" class="select" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="bulkText">Kelime Listesi</label>
+                        <textarea id="bulkText" class="textarea" placeholder="Monday = Pazartesi = 1️⃣&#10;Tuesday = Salı = 2️⃣" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-accent">Toplu Ekle</button>
+                </form>
+            </section>
+
+            <!-- Kayıtlı Kelimeler -->
+            <section class="card">
+                <h2>📚 Kayıtlı Kelimeler</h2>
+                <div class="form-group">
+                    <label for="packFilterSelect">Pakete Göre Filtrele</label>
+                    <select id="packFilterSelect" class="select">
+                        <option value="">Tüm Paketler</option>
+                    </select>
+                </div>
+                <div class="word-list" id="adminWordList">
+                    <div class="empty-box">Yükleniyor...</div>
+                </div>
+            </section>
+        </div>
     </div>
+
+    <footer class="app-footer">
+        &copy; 2026 Kelime Kutusu &bull; Salih Manisalı. Tüm hakları saklıdır.
+    </footer>
 </div>
 
 <div class="toast hidden" id="toast"></div>

@@ -3,11 +3,12 @@
 
     // --- State ---
     var state = {
-        direction: localStorage.getItem("kelime_dir") || "en-tr", // 'en-tr' | 'tr-en'
-        mode: localStorage.getItem("kelime_mode") || "cards",     // 'cards' | 'quiz'
+        direction: localStorage.getItem("kelime_dir") || "en-tr",
+        mode: localStorage.getItem("kelime_mode") || "cards",
         autoSpeak: localStorage.getItem("kelime_autospeak") !== "false",
-        dates: [],
-        todayDate: null,
+        packs: [],
+
+        // Solo session
         sessionKey: null,
         sessionTitle: "",
         originalWords: [],
@@ -18,7 +19,16 @@
         quizHadWrongOnCurrent: false,
         quizLocked: false,
         currentWord: null,
-        revealed: false
+        revealed: false,
+
+        // 2-Player QR Room
+        roomId: null,
+        roomToken: null,
+        roomState: null,
+        eventSource: null,
+        qrTimerInterval: null,
+        qrExpiresAt: 0,
+        lastMpPrompt: null
     };
 
     // --- Speech Synthesis (Android / Redmi 8 compatible) ---
@@ -38,9 +48,7 @@
     }
 
     function pickVoice(langPrefix) {
-        if (!cachedVoices.length) {
-            loadVoices();
-        }
+        if (!cachedVoices.length) loadVoices();
         var prefix = langPrefix.toLowerCase();
         var exact = null;
         var partial = null;
@@ -67,36 +75,30 @@
             utter.rate = rate || 0.85;
             utter.pitch = 1.0;
             var voice = pickVoice(lang);
-            if (voice) {
-                utter.voice = voice;
-            }
+            if (voice) utter.voice = voice;
             window.speechSynthesis.speak(utter);
-        } catch (e) {
-            // Ignore speech errors on restricted devices
-        }
+        } catch (e) {}
     }
 
-    // --- Completed days tracking in localStorage ---
-    function getCompletedDays() {
+    // --- Completed packs in localStorage ---
+    function getCompletedPacks() {
         try {
-            return JSON.parse(localStorage.getItem("kelime_completed") || "{}");
+            return JSON.parse(localStorage.getItem("kelime_completed_packs") || "{}");
         } catch (e) {
             return {};
         }
     }
 
-    function markDayCompleted(key) {
-        if (!key) return;
-        var map = getCompletedDays();
-        map[key] = true;
+    function markPackCompleted(packId) {
+        if (!packId) return;
+        var map = getCompletedPacks();
+        map[String(packId)] = true;
         try {
-            localStorage.setItem("kelime_completed", JSON.stringify(map));
-        } catch (e) {
-            // ignore storage quota
-        }
+            localStorage.setItem("kelime_completed_packs", JSON.stringify(map));
+        } catch (e) {}
     }
 
-    // --- Toast helper ---
+    // --- Toast ---
     var toastTimer = null;
     function showToast(msg) {
         var el = document.getElementById("toast");
@@ -105,125 +107,357 @@
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(function () {
             el.classList.add("hidden");
-        }, 2500);
+        }, 2600);
     }
 
-    // --- Date formatting in Turkish ---
-    var MONTHS_TR = [
-        "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-        "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
-    ];
-
-    function formatTurkishDate(isoDate) {
-        if (!isoDate) return "";
-        var parts = isoDate.split("-");
-        if (parts.length !== 3) return isoDate;
-        var year = parts[0];
-        var monthIdx = parseInt(parts[1], 10) - 1;
-        var day = parseInt(parts[2], 10);
-        return day + " " + (MONTHS_TR[monthIdx] || parts[1]) + " " + year;
+    function escapeHtml(str) {
+        if (!str) return "";
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
     }
 
     // --- View switching ---
     function showView(viewId) {
-        document.getElementById("homeView").classList.add("hidden");
-        document.getElementById("studyView").classList.add("hidden");
-        document.getElementById("doneView").classList.add("hidden");
+        var views = ["homeView", "qrWaitView", "twoPlayerView", "studyView", "doneView"];
+        for (var i = 0; i < views.length; i++) {
+            document.getElementById(views[i]).classList.add("hidden");
+        }
         document.getElementById(viewId).classList.remove("hidden");
+
+        var controls = document.getElementById("controlsPanel");
+        if (viewId === "qrWaitView" || viewId === "twoPlayerView") {
+            controls.classList.add("hidden");
+        } else {
+            controls.classList.remove("hidden");
+        }
     }
 
-    // --- API Calls ---
-    function fetchJson(url) {
-        return fetch(url).then(function (res) {
-            if (!res.ok) {
-                throw new Error("Sunucu hatası (" + res.status + ")");
-            }
-            return res.json();
+    // --- HTTP helpers ---
+    function fetchJson(url, options) {
+        return fetch(url, options || {}).then(function (res) {
+            return res.json().then(function (data) {
+                if (!res.ok) {
+                    throw new Error((data && data.error) || "Sunucu hatası (" + res.status + ")");
+                }
+                return data;
+            });
         });
     }
 
-    function loadHomeData() {
-        fetchJson("/api/words/dates")
-            .then(function (dates) {
-                state.dates = dates || [];
-                renderHome();
+    // --- Home / Packs ---
+    function loadPacks() {
+        fetchJson("/api/packs")
+            .then(function (packs) {
+                state.packs = packs || [];
+                renderPacks();
             })
             .catch(function () {
-                document.getElementById("todaySubtitle").textContent = "Sunucuya bağlanılamadı.";
-                document.getElementById("previousDaysList").innerHTML =
-                    '<div class="empty-box">Kelimeler yüklenemedi. İnternet bağlantısını kontrol edin.</div>';
+                document.getElementById("packsList").innerHTML =
+                    '<div class="empty-box">Paketler yüklenemedi. İnternet bağlantısını kontrol edin.</div>';
             });
     }
 
-    function renderHome() {
-        var completed = getCompletedDays();
-        var todayEntry = null;
-        var previousEntries = [];
-
-        for (var i = 0; i < state.dates.length; i++) {
-            if (state.dates[i].today) {
-                todayEntry = state.dates[i];
-            } else {
-                previousEntries.push(state.dates[i]);
-            }
-        }
-
-        var todaySubtitle = document.getElementById("todaySubtitle");
-        var startTodayBtn = document.getElementById("startTodayBtn");
-        var todayBadge = document.getElementById("todayBadge");
-
-        if (todayEntry && todayEntry.count > 0) {
-            state.todayDate = todayEntry.date;
-            var star = completed[todayEntry.date] ? " ⭐ Tamamlandı!" : "";
-            todayBadge.textContent = formatTurkishDate(todayEntry.date);
-            todaySubtitle.textContent = todayEntry.count + " kelime seni bekliyor!" + star;
-            startTodayBtn.disabled = false;
-            startTodayBtn.textContent = completed[todayEntry.date] ? "🔁 Bugünü Tekrar Çalış" : "🚀 Çalışmaya Başla";
-        } else {
-            state.todayDate = null;
-            todayBadge.textContent = "BUGÜN";
-            todaySubtitle.textContent = "Bugün için henüz kelime eklenmemiş. Önceki günlerden çalışabilirsin!";
-            startTodayBtn.disabled = true;
-            startTodayBtn.textContent = "Bugün Kelime Yok";
-        }
-
-        var listEl = document.getElementById("previousDaysList");
+    function renderPacks() {
+        var listEl = document.getElementById("packsList");
         listEl.innerHTML = "";
+        var completed = getCompletedPacks();
 
-        if (previousEntries.length === 0) {
-            listEl.innerHTML = '<div class="empty-box">Henüz önceki günlere ait kelime yok.</div>';
+        if (!state.packs.length) {
+            listEl.innerHTML = '<div class="empty-box">Henüz kelime paketi eklenmemiş.</div>';
             return;
         }
 
-        for (var j = 0; j < previousEntries.length; j++) {
-            (function (entry) {
-                var btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "day-item";
-                var doneStar = completed[entry.date] ? "⭐" : "▶️";
-                btn.innerHTML =
-                    '<div>' +
-                    '<div class="day-name">' + formatTurkishDate(entry.date) + '</div>' +
-                    '<div class="day-meta">' + entry.count + ' kelime</div>' +
+        for (var i = 0; i < state.packs.length; i++) {
+            (function (pack) {
+                var card = document.createElement("div");
+                card.className = "pack-card";
+                var emoji = escapeHtml(pack.emoji || "📘");
+                var star = completed[String(pack.id)] ? "⭐" : "";
+                var disabledAttr = pack.wordCount === 0 ? " disabled" : "";
+
+                card.innerHTML =
+                    '<div class="pack-header">' +
+                    '  <div class="pack-info">' +
+                    '    <div class="pack-emoji">' + emoji + '</div>' +
+                    '    <div>' +
+                    '      <div class="pack-name">' + escapeHtml(pack.name) + '</div>' +
+                    '      <div class="pack-meta">' + pack.wordCount + ' kelime</div>' +
+                    '    </div>' +
+                    '  </div>' +
+                    '  <div class="pack-star">' + star + '</div>' +
                     '</div>' +
-                    '<div class="day-right">' + doneStar + '</div>';
-                btn.addEventListener("click", function () {
-                    startDaySession(entry.date, formatTurkishDate(entry.date));
+                    '<div class="pack-actions">' +
+                    '  <button type="button" class="pack-btn pack-btn-2p"' + disabledAttr + '>👥 2 Kişilik (QR)</button>' +
+                    '  <button type="button" class="pack-btn pack-btn-1p"' + disabledAttr + '>👤 Tek Çalış</button>' +
+                    '</div>';
+
+                card.querySelector(".pack-btn-2p").addEventListener("click", function () {
+                    createTwoPlayerRoom(pack);
                 });
-                listEl.appendChild(btn);
-            })(previousEntries[j]);
+                card.querySelector(".pack-btn-1p").addEventListener("click", function () {
+                    startSoloPack(pack);
+                });
+
+                listEl.appendChild(card);
+            })(state.packs[i]);
         }
     }
 
-    // --- Start Study Sessions ---
-    function startDaySession(isoDate, title) {
-        fetchJson("/api/words/date/" + encodeURIComponent(isoDate))
+    // =========================================================
+    //  2-PLAYER QR GAME (SAME-PLACE PAIRING + SSE)
+    // =========================================================
+    function cleanupRoomClient() {
+        if (state.eventSource) {
+            try { state.eventSource.close(); } catch (e) {}
+            state.eventSource = null;
+        }
+        if (state.qrTimerInterval) {
+            clearInterval(state.qrTimerInterval);
+            state.qrTimerInterval = null;
+        }
+        state.roomId = null;
+        state.roomToken = null;
+        state.roomState = null;
+        state.lastMpPrompt = null;
+    }
+
+    function createTwoPlayerRoom(pack) {
+        cleanupRoomClient();
+        fetchJson("/api/rooms", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ packId: pack.id, direction: state.direction })
+        }).then(function (res) {
+            state.roomId = res.roomId;
+            state.roomToken = res.hostToken;
+            state.qrExpiresAt = res.joinExpiresAt;
+
+            document.getElementById("qrPackTitle").textContent = "👥 " + (pack.emoji ? pack.emoji + " " : "") + pack.name;
+            updateQrImage();
+            startQrCountdown();
+            subscribeToRoom(state.roomId, state.roomToken);
+            showView("qrWaitView");
+        }).catch(function (err) {
+            showToast(err.message || "Oda kurulamadı.");
+        });
+    }
+
+    function updateQrImage() {
+        if (!state.roomId || !state.roomToken) return;
+        var url = "/api/rooms/" + encodeURIComponent(state.roomId) +
+            "/qr.svg?token=" + encodeURIComponent(state.roomToken) +
+            "&t=" + Date.now();
+        document.getElementById("qrImage").src = url;
+    }
+
+    function startQrCountdown() {
+        if (state.qrTimerInterval) clearInterval(state.qrTimerInterval);
+        var timerEl = document.getElementById("qrTimerText");
+
+        function tick() {
+            var remaining = Math.max(0, Math.ceil((state.qrExpiresAt - Date.now()) / 1000));
+            timerEl.textContent = "QR yenilenmesine: " + remaining + " sn";
+            if (remaining <= 2 && state.roomId && state.roomToken) {
+                refreshQrToken();
+            }
+        }
+        tick();
+        state.qrTimerInterval = setInterval(tick, 1000);
+    }
+
+    function refreshQrToken() {
+        if (!state.roomId || !state.roomToken) return;
+        fetchJson("/api/rooms/" + encodeURIComponent(state.roomId) + "/refresh-qr", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: state.roomToken })
+        }).then(function (res) {
+            state.qrExpiresAt = res.joinExpiresAt;
+            updateQrImage();
+        }).catch(function () {});
+    }
+
+    function joinRoomByToken(joinToken) {
+        cleanupRoomClient();
+        fetchJson("/api/rooms/join", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ joinToken: joinToken })
+        }).then(function (res) {
+            state.roomId = res.roomId;
+            state.roomToken = res.token;
+            showToast("Odaya bağlandın! Oyun başlıyor 🎉");
+            subscribeToRoom(state.roomId, state.roomToken);
+            applyRoomState(res.state);
+        }).catch(function (err) {
+            showToast(err.message || "QR kodu geçersiz veya süresi dolmuş.");
+            showView("homeView");
+        });
+    }
+
+    function subscribeToRoom(roomId, token) {
+        if (state.eventSource) {
+            try { state.eventSource.close(); } catch (e) {}
+        }
+        var url = "/api/rooms/" + encodeURIComponent(roomId) + "/events?token=" + encodeURIComponent(token);
+        var es = new EventSource(url);
+        state.eventSource = es;
+
+        es.addEventListener("state", function (ev) {
+            try {
+                var data = JSON.parse(ev.data);
+                applyRoomState(data);
+            } catch (e) {}
+        });
+    }
+
+    function applyRoomState(rs) {
+        if (!rs) return;
+        var prevFeedback = state.roomState ? state.roomState.lastFeedback : null;
+        var prevLearned = state.roomState ? state.roomState.learnedCount : 0;
+        var prevRetry = state.roomState ? state.roomState.retryCount : 0;
+        state.roomState = rs;
+
+        if (rs.status === "CLOSED") {
+            showToast("Oyun sonlandırıldı.");
+            cleanupRoomClient();
+            showView("homeView");
+            return;
+        }
+
+        if (rs.status === "WAITING") {
+            showView("qrWaitView");
+            return;
+        }
+
+        // Stop QR timer once game starts
+        if (state.qrTimerInterval) {
+            clearInterval(state.qrTimerInterval);
+            state.qrTimerInterval = null;
+        }
+
+        if (rs.status === "FINISHED") {
+            markPackCompleted(rs.packId);
+            document.getElementById("doneSummary").textContent =
+                rs.packName + " — " + rs.totalWords + " kelimeyi birlikte tamamladınız!" +
+                (rs.retryCount > 0 ? (" (" + rs.retryCount + " tekrar)") : " (Hiç hata yok 🌟)");
+            document.getElementById("soloDoneActions").classList.add("hidden");
+            document.getElementById("mpDoneActions").classList.remove("hidden");
+            showView("doneView");
+            loadPacks();
+            return;
+        }
+
+        // PLAYING
+        showView("twoPlayerView");
+
+        if (!rs.asker && (rs.learnedCount > prevLearned || rs.retryCount > prevRetry)) {
+            if (rs.lastFeedback === "KNOWN") {
+                showToast("✅ Harika! Doğru bildin!");
+            } else if (rs.lastFeedback === "RETRY") {
+                showToast("🔄 Sorun değil, birazdan tekrar sorulacak!");
+            }
+        }
+
+        var step = Math.min(rs.learnedCount + 1, rs.totalWords);
+        document.getElementById("mpTitle").textContent = rs.packName;
+        document.getElementById("mpProgressText").textContent = step + " / " + rs.totalWords;
+        var pct = rs.totalWords > 0 ? Math.round((rs.learnedCount / rs.totalWords) * 100) : 0;
+        document.getElementById("mpProgressBar").style.width = pct + "%";
+
+        var banner = document.getElementById("mpRoleBanner");
+        var answerBox = document.getElementById("mpAnswerBox");
+        var askerBtns = document.getElementById("mpAskerButtons");
+        var guesserHint = document.getElementById("mpGuesserHint");
+
+        if (rs.asker) {
+            banner.textContent = "🎤 SORAN (Soruyu ve Cevabı Gören)";
+            banner.className = "role-banner role-asker";
+            answerBox.classList.remove("hidden");
+            askerBtns.classList.remove("hidden");
+            guesserHint.classList.add("hidden");
+        } else {
+            banner.textContent = "🤔 TAHMİN EDEN (Sadece Soruyu Gören)";
+            banner.className = "role-banner role-guesser";
+            answerBox.classList.add("hidden");
+            askerBtns.classList.add("hidden");
+            guesserHint.classList.remove("hidden");
+        }
+
+        var card = rs.currentCard;
+        if (card) {
+            document.getElementById("mpEmoji").textContent = card.emoji || "📘";
+            document.getElementById("mpPromptLang").textContent = card.promptLabel;
+            document.getElementById("mpPromptWord").textContent = card.prompt;
+
+            if (rs.asker && card.answer) {
+                document.getElementById("mpAnswerLang").textContent = card.answerLabel;
+                document.getElementById("mpAnswerWord").textContent = card.answer;
+            }
+
+            // Auto-speak for the guesser when a new word appears
+            var cardKey = step + "|" + card.prompt + "|" + rs.retryCount;
+            if (!rs.asker && state.autoSpeak && state.lastMpPrompt !== cardKey) {
+                state.lastMpPrompt = cardKey;
+                speakText(card.prompt, card.promptLang, 0.85);
+            }
+        }
+    }
+
+    function sendJudge(action) {
+        if (!state.roomId || !state.roomToken) return;
+        fetchJson("/api/rooms/" + encodeURIComponent(state.roomId) + "/judge", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: state.roomToken, action: action })
+        }).then(function (rs) {
+            applyRoomState(rs);
+        }).catch(function (err) {
+            showToast(err.message);
+        });
+    }
+
+    function restartRoom(swapRoles) {
+        if (!state.roomId || !state.roomToken) return;
+        fetchJson("/api/rooms/" + encodeURIComponent(state.roomId) + "/restart", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: state.roomToken, swapRoles: swapRoles })
+        }).then(function (rs) {
+            applyRoomState(rs);
+        }).catch(function (err) {
+            showToast(err.message);
+        });
+    }
+
+    function leaveActiveRoom() {
+        var rId = state.roomId;
+        var rTok = state.roomToken;
+        cleanupRoomClient();
+        if (rId && rTok) {
+            fetch("/api/rooms/" + encodeURIComponent(rId) + "/leave", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token: rTok })
+            }).catch(function () {});
+        }
+        showView("homeView");
+    }
+
+    // =========================================================
+    //  SOLO STUDY MODE (FLASHCARDS + 4-CHOICE QUIZ)
+    // =========================================================
+    function startSoloPack(pack) {
+        fetchJson("/api/packs/" + encodeURIComponent(pack.id) + "/words")
             .then(function (words) {
-                if (!words || words.length === 0) {
-                    showToast("Bu gün için kelime bulunamadı.");
+                if (!words || !words.length) {
+                    showToast("Bu pakette henüz kelime yok.");
                     return;
                 }
-                beginSession(isoDate, title, words);
+                beginSoloSession(String(pack.id), pack.name, words);
             })
             .catch(function () {
                 showToast("Kelimeler yüklenemedi.");
@@ -233,18 +467,18 @@
     function startReviewSession() {
         fetchJson("/api/words/review?limit=10")
             .then(function (words) {
-                if (!words || words.length === 0) {
+                if (!words || !words.length) {
                     showToast("Henüz hiç kelime eklenmemiş.");
                     return;
                 }
-                beginSession("review", "Karışık Tekrar", words);
+                beginSoloSession("review", "Karışık Tekrar", words);
             })
             .catch(function () {
                 showToast("Tekrar kelimeleri yüklenemedi.");
             });
     }
 
-    function beginSession(key, title, words) {
+    function beginSoloSession(key, title, words) {
         state.sessionKey = key;
         state.sessionTitle = title;
         state.originalWords = words.slice();
@@ -253,23 +487,20 @@
         state.quizCorrectFirstTry = 0;
         state.distractorPool = words.slice();
 
-        // If fewer than 4 words in this day, fetch extra distractors for Quiz mode
         if (words.length < 4) {
             fetchJson("/api/words/review?limit=12")
                 .then(function (extra) {
                     if (extra && extra.length > words.length) {
                         state.distractorPool = extra;
                     }
-                    if (state.mode === "quiz") {
-                        renderCurrentWord();
-                    }
+                    if (state.mode === "quiz") renderCurrentSoloWord();
                 })
                 .catch(function () {});
         }
 
         document.getElementById("studyTitle").textContent = title;
         showView("studyView");
-        nextWord();
+        nextSoloWord();
     }
 
     function getPromptAndAnswer(word) {
@@ -293,7 +524,7 @@
         };
     }
 
-    function updateProgress() {
+    function updateSoloProgress() {
         var total = state.originalWords.length;
         var currentStep = Math.min(state.learnedCount + 1, total);
         document.getElementById("progressText").textContent = currentStep + " / " + total;
@@ -301,20 +532,20 @@
         document.getElementById("progressBar").style.width = pct + "%";
     }
 
-    function nextWord() {
+    function nextSoloWord() {
         if (state.queue.length === 0) {
-            finishSession();
+            finishSoloSession();
             return;
         }
         state.currentWord = state.queue[0];
         state.revealed = false;
         state.quizHadWrongOnCurrent = false;
         state.quizLocked = false;
-        updateProgress();
-        renderCurrentWord();
+        updateSoloProgress();
+        renderCurrentSoloWord();
     }
 
-    function renderCurrentWord() {
+    function renderCurrentSoloWord() {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         var emoji = state.currentWord.emoji || "📘";
@@ -354,7 +585,7 @@
             document.getElementById("quizLangTag").textContent = pa.promptLabel;
             document.getElementById("quizWord").textContent = pa.promptText;
 
-            renderQuizOptions(state.currentWord, pa);
+            renderQuizOptions(state.currentWord);
 
             if (state.autoSpeak) {
                 speakText(pa.promptText, pa.promptLang, 0.85);
@@ -378,17 +609,16 @@
     function markKnew() {
         state.queue.shift();
         state.learnedCount++;
-        nextWord();
+        nextSoloWord();
     }
 
     function markRetry() {
         var word = state.queue.shift();
         state.queue.push(word);
         showToast("Bu kelimeyi birazdan tekrar soracağım!");
-        nextWord();
+        nextSoloWord();
     }
 
-    // --- Quiz Mode ---
     function shuffleArray(arr) {
         var copy = arr.slice();
         for (var i = copy.length - 1; i > 0; i--) {
@@ -400,7 +630,7 @@
         return copy;
     }
 
-    function renderQuizOptions(correctWord, pa) {
+    function renderQuizOptions(correctWord) {
         var container = document.getElementById("quizOptions");
         container.innerHTML = "";
 
@@ -411,22 +641,18 @@
         for (var i = 0; i < state.distractorPool.length; i++) {
             var item = state.distractorPool[i];
             if (item[field] && item[field].toLowerCase() !== correctVal.toLowerCase()) {
-                var alreadyIn = false;
+                var exists = false;
                 for (var k = 0; k < candidates.length; k++) {
                     if (candidates[k].toLowerCase() === item[field].toLowerCase()) {
-                        alreadyIn = true;
+                        exists = true;
                         break;
                     }
                 }
-                if (!alreadyIn) {
-                    candidates.push(item[field]);
-                }
+                if (!exists) candidates.push(item[field]);
             }
         }
 
-        var chosenDistractors = shuffleArray(candidates).slice(0, 3);
-        var options = shuffleArray([correctVal].concat(chosenDistractors));
-
+        var options = shuffleArray([correctVal].concat(shuffleArray(candidates).slice(0, 3)));
         for (var m = 0; m < options.length; m++) {
             (function (optText) {
                 var btn = document.createElement("button");
@@ -434,30 +660,24 @@
                 btn.className = "quiz-option";
                 btn.textContent = optText;
                 btn.addEventListener("click", function () {
-                    handleQuizChoice(btn, optText, correctVal, pa);
+                    handleQuizChoice(btn, optText, correctVal);
                 });
                 container.appendChild(btn);
             })(options[m]);
         }
     }
 
-    function handleQuizChoice(btn, chosenText, correctText, pa) {
+    function handleQuizChoice(btn, chosenText, correctText) {
         if (state.quizLocked) return;
-
         if (chosenText === correctText) {
             state.quizLocked = true;
             btn.classList.add("correct");
-            if (!state.quizHadWrongOnCurrent) {
-                state.quizCorrectFirstTry++;
-            }
-            // Always pronounce the English word on correct answer for reinforcement
-            if (state.autoSpeak) {
-                speakText(state.currentWord.english, "en-US", 0.85);
-            }
+            if (!state.quizHadWrongOnCurrent) state.quizCorrectFirstTry++;
+            if (state.autoSpeak) speakText(state.currentWord.english, "en-US", 0.85);
             setTimeout(function () {
                 state.queue.shift();
                 state.learnedCount++;
-                nextWord();
+                nextSoloWord();
             }, 800);
         } else {
             state.quizHadWrongOnCurrent = true;
@@ -466,23 +686,24 @@
         }
     }
 
-    function finishSession() {
+    function finishSoloSession() {
         document.getElementById("progressBar").style.width = "100%";
         if (state.sessionKey && state.sessionKey !== "review") {
-            markDayCompleted(state.sessionKey);
+            markPackCompleted(state.sessionKey);
         }
-
         var total = state.originalWords.length;
         var summary = state.sessionTitle + " — " + total + " kelimeyi başarıyla tamamladın!";
         if (state.mode === "quiz") {
             summary += " (İlk denemede " + state.quizCorrectFirstTry + " / " + total + " doğru ⭐)";
         }
         document.getElementById("doneSummary").textContent = summary;
+        document.getElementById("soloDoneActions").classList.remove("hidden");
+        document.getElementById("mpDoneActions").classList.add("hidden");
         showView("doneView");
-        loadHomeData();
+        loadPacks();
     }
 
-    // --- Event Listeners ---
+    // --- Controls & Listeners ---
     function syncControlButtons() {
         document.getElementById("dirEnTr").classList.toggle("active", state.direction === "en-tr");
         document.getElementById("dirTrEn").classList.toggle("active", state.direction === "tr-en");
@@ -500,7 +721,7 @@
         syncControlButtons();
         if (!document.getElementById("studyView").classList.contains("hidden")) {
             state.revealed = false;
-            renderCurrentWord();
+            renderCurrentSoloWord();
         }
     }
 
@@ -510,7 +731,7 @@
         syncControlButtons();
         if (!document.getElementById("studyView").classList.contains("hidden")) {
             state.revealed = false;
-            renderCurrentWord();
+            renderCurrentSoloWord();
         }
     }
 
@@ -518,69 +739,75 @@
     document.getElementById("dirTrEn").addEventListener("click", function () { setDirection("tr-en"); });
     document.getElementById("modeCards").addEventListener("click", function () { setMode("cards"); });
     document.getElementById("modeQuiz").addEventListener("click", function () { setMode("quiz"); });
-
     document.getElementById("autoSpeakToggle").addEventListener("change", function (e) {
         state.autoSpeak = e.target.checked;
         localStorage.setItem("kelime_autospeak", state.autoSpeak ? "true" : "false");
     });
 
-    document.getElementById("startTodayBtn").addEventListener("click", function () {
-        if (state.todayDate) {
-            startDaySession(state.todayDate, "Bugün");
+    document.getElementById("startReviewBtn").addEventListener("click", startReviewSession);
+
+    document.getElementById("brandHome").addEventListener("click", function (e) {
+        e.preventDefault();
+        if (ttsSupported) window.speechSynthesis.cancel();
+        if (state.roomId) {
+            leaveActiveRoom();
+        } else {
+            showView("homeView");
         }
     });
 
-    document.getElementById("startReviewBtn").addEventListener("click", startReviewSession);
+    document.getElementById("cancelQrBtn").addEventListener("click", leaveActiveRoom);
+    document.getElementById("leaveRoomBtn").addEventListener("click", leaveActiveRoom);
+    document.getElementById("mpDoneHomeBtn").addEventListener("click", leaveActiveRoom);
+    document.getElementById("mpKnownBtn").addEventListener("click", function () { sendJudge("KNOWN"); });
+    document.getElementById("mpRetryBtn").addEventListener("click", function () { sendJudge("RETRY"); });
+    document.getElementById("mpSwapRestartBtn").addEventListener("click", function () { restartRoom(true); });
+    document.getElementById("mpSameRestartBtn").addEventListener("click", function () { restartRoom(false); });
+
+    document.getElementById("mpSpeakPromptBtn").addEventListener("click", function () {
+        if (!state.roomState || !state.roomState.currentCard) return;
+        var c = state.roomState.currentCard;
+        speakText(c.prompt, c.promptLang, 0.85);
+    });
+    document.getElementById("mpSpeakPromptSlowBtn").addEventListener("click", function () {
+        if (!state.roomState || !state.roomState.currentCard) return;
+        var c = state.roomState.currentCard;
+        speakText(c.prompt, c.promptLang, 0.55);
+    });
 
     document.getElementById("backHomeBtn").addEventListener("click", function () {
         if (ttsSupported) window.speechSynthesis.cancel();
         showView("homeView");
     });
-
-    document.getElementById("brandHome").addEventListener("click", function (e) {
-        e.preventDefault();
-        if (ttsSupported) window.speechSynthesis.cancel();
-        showView("homeView");
-    });
-
     document.getElementById("revealBtn").addEventListener("click", revealCard);
     document.getElementById("knewBtn").addEventListener("click", markKnew);
     document.getElementById("retryBtn").addEventListener("click", markRetry);
 
-    document.getElementById("speakQuestionBtn").addEventListener("click", function (e) {
-        e.stopPropagation();
+    document.getElementById("speakQuestionBtn").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         speakText(pa.promptText, pa.promptLang, 0.85);
     });
-
-    document.getElementById("speakQuestionSlowBtn").addEventListener("click", function (e) {
-        e.stopPropagation();
+    document.getElementById("speakQuestionSlowBtn").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         speakText(pa.promptText, pa.promptLang, 0.55);
     });
-
-    document.getElementById("speakAnswerBtn").addEventListener("click", function (e) {
-        e.stopPropagation();
+    document.getElementById("speakAnswerBtn").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         speakText(pa.answerText, pa.answerLang, 0.85);
     });
-
-    document.getElementById("speakAnswerSlowBtn").addEventListener("click", function (e) {
-        e.stopPropagation();
+    document.getElementById("speakAnswerSlowBtn").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         speakText(pa.answerText, pa.answerLang, 0.55);
     });
-
     document.getElementById("speakQuizBtn").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         speakText(pa.promptText, pa.promptLang, 0.85);
     });
-
     document.getElementById("speakQuizSlowBtn").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
@@ -588,14 +815,23 @@
     });
 
     document.getElementById("restartSessionBtn").addEventListener("click", function () {
-        beginSession(state.sessionKey, state.sessionTitle, state.originalWords);
+        beginSoloSession(state.sessionKey, state.sessionTitle, state.originalWords);
     });
-
     document.getElementById("doneHomeBtn").addEventListener("click", function () {
         showView("homeView");
     });
 
-    // Init
+    // --- Init ---
     syncControlButtons();
-    loadHomeData();
+    loadPacks();
+
+    // Check if opened via QR scan (/?join=TOKEN)
+    var params = new URLSearchParams(window.location.search);
+    var joinToken = params.get("join");
+    if (joinToken) {
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, "/");
+        }
+        joinRoomByToken(joinToken);
+    }
 })();

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#4f46e5">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <title>Kelime Kutusu - Günlük İngilizce</title>
+    <title>Kelime Kutusu - İngilizce Kelime Oyunu</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="/style.css">
 </head>
@@ -14,117 +14,180 @@
 <div class="app-container">
     <header class="app-header">
         <a href="/" class="brand" id="brandHome">🌟 Kelime Kutusu</a>
-        <a href="/admin.html" class="icon-link" title="Kelime Yönetimi" aria-label="Kelime Yönetimi">⚙️</a>
+        <a href="/admin.html" class="icon-link" title="Ayarlar ve Kelime Yönetimi" aria-label="Ayarlar">⚙️</a>
     </header>
 
-    <!-- Yön ve Mod Seçimi -->
-    <section class="controls-panel" aria-label="Çalışma Ayarları">
-        <div class="segmented" role="group" aria-label="Dil Yönü">
-            <button type="button" class="seg-btn active" id="dirEnTr" data-dir="en-tr">🇬🇧 İng → 🇹🇷 Tür</button>
-            <button type="button" class="seg-btn" id="dirTrEn" data-dir="tr-en">🇹🇷 Tür → 🇬🇧 İng</button>
-        </div>
-        <div class="segmented" role="group" aria-label="Çalışma Modu">
-            <button type="button" class="seg-btn active" id="modeCards" data-mode="cards">🃏 Kartlar</button>
-            <button type="button" class="seg-btn" id="modeQuiz" data-mode="quiz">🎯 Test (4 Şık)</button>
-        </div>
-        <div class="auto-speak-row">
-            <label for="autoSpeakToggle">
-                <input type="checkbox" id="autoSpeakToggle" checked>
-                Otomatik seslendir
-            </label>
-            <span id="ttsStatus">🔊 Ses hazır</span>
-        </div>
-    </section>
+    <div class="app-main">
+        <!-- Yön ve Tek Kişilik Mod Seçimi -->
+        <section class="controls-panel" id="controlsPanel" aria-label="Çalışma Ayarları">
+            <div class="segmented" role="group" aria-label="Dil Yönü">
+                <button type="button" class="seg-btn active" id="dirEnTr" data-dir="en-tr">🇬🇧 İng → 🇹🇷 Tür</button>
+                <button type="button" class="seg-btn" id="dirTrEn" data-dir="tr-en">🇹🇷 Tür → 🇬🇧 İng</button>
+            </div>
+            <div class="segmented" role="group" aria-label="Tek Kişilik Mod">
+                <button type="button" class="seg-btn active" id="modeCards" data-mode="cards">🃏 Kartlar</button>
+                <button type="button" class="seg-btn" id="modeQuiz" data-mode="quiz">🎯 Test (4 Şık)</button>
+            </div>
+            <div class="auto-speak-row">
+                <label for="autoSpeakToggle">
+                    <input type="checkbox" id="autoSpeakToggle" checked>
+                    Otomatik seslendir
+                </label>
+                <span id="ttsStatus">🔊 Ses hazır</span>
+            </div>
+        </section>
 
-    <!-- 1. ANA EKRAN (GÜN SEÇİMİ) -->
-    <main id="homeView">
-        <div class="hero-card">
-            <div class="hero-badge" id="todayBadge">BUGÜN</div>
-            <h1 class="hero-title">Bugünün 10 Kelimesi</h1>
-            <p class="hero-sub" id="todaySubtitle">Kelimeler yükleniyor...</p>
-            <button type="button" class="btn hero-btn" id="startTodayBtn">🚀 Çalışmaya Başla</button>
-        </div>
+        <!-- 1. ANA EKRAN (TÜM PAKETLER) -->
+        <main id="homeView">
+            <button type="button" class="btn btn-accent review-btn" id="startReviewBtn">
+                🎲 Karışık Tekrar (10 Kelime)
+            </button>
 
-        <button type="button" class="btn btn-accent review-btn" id="startReviewBtn">
-            🎲 Karışık Tekrar (10 Kelime)
-        </button>
+            <div class="section-title">📦 Kelime Paketleri</div>
+            <div class="packs-list" id="packsList">
+                <div class="empty-box">Paketler yükleniyor...</div>
+            </div>
+        </main>
 
-        <div class="section-title">📅 Önceki Günler</div>
-        <div class="days-list" id="previousDaysList">
-            <div class="empty-box">Günler yükleniyor...</div>
-        </div>
-    </main>
+        <!-- 2. QR BEKLEME EKRANI (2 KİŞİLİK ODA KURAN) -->
+        <main id="qrWaitView" class="hidden">
+            <div class="qr-card">
+                <h2 class="qr-title" id="qrPackTitle">👥 2 Kişilik Oyun</h2>
+                <p class="qr-sub">
+                    Yanındaki arkadaşın telefonunun kamerasıyla bu QR kodu okutsun.<br>
+                    <strong>Sen soruları ve cevapları göreceksin, o sadece soruyu görecek!</strong>
+                </p>
+                <div class="qr-box">
+                    <img id="qrImage" alt="Odaya Katılım QR Kodu">
+                </div>
+                <div class="qr-timer" id="qrTimerText">QR yenilenmesine: 60 sn</div>
+                <button type="button" class="btn btn-outline" id="cancelQrBtn">İptal Et</button>
+            </div>
+        </main>
 
-    <!-- 2. ÇALIŞMA EKRANI -->
-    <main id="studyView" class="hidden">
-        <div class="study-topbar">
-            <button type="button" class="back-btn" id="backHomeBtn">← Günler</button>
-            <div class="study-label" id="studyTitle">Bugün</div>
-            <div class="progress-counter" id="progressText">1 / 10</div>
-        </div>
+        <!-- 3. İKİ KİŞİLİK CANLI OYUN EKRANI -->
+        <main id="twoPlayerView" class="hidden">
+            <div class="study-topbar">
+                <button type="button" class="back-btn" id="leaveRoomBtn">← Çık</button>
+                <div class="study-label" id="mpTitle">Paket</div>
+                <div class="progress-counter" id="mpProgressText">1 / 10</div>
+            </div>
 
-        <div class="progress-track">
-            <div class="progress-fill" id="progressBar"></div>
-        </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="mpProgressBar"></div>
+            </div>
 
-        <!-- Kart Modu -->
-        <div id="cardModeArea">
-            <div class="word-card" id="flashcard">
-                <div class="word-emoji" id="cardEmoji">🌟</div>
-                <div class="lang-tag" id="questionLangTag">İNGİLİZCE</div>
-                <div class="main-word" id="questionWord">cat</div>
+            <div class="role-banner role-asker" id="mpRoleBanner">🎤 SORAN (Cevabı Gören)</div>
 
-                <div class="speech-row" id="questionSpeechRow">
-                    <button type="button" class="speak-btn" id="speakQuestionBtn">🔊 Dinle</button>
-                    <button type="button" class="speak-btn" id="speakQuestionSlowBtn">🐢 Yavaş</button>
+            <div class="word-card">
+                <div class="word-emoji" id="mpEmoji">🌟</div>
+                <div class="lang-tag" id="mpPromptLang">İNGİLİZCE</div>
+                <div class="main-word" id="mpPromptWord">cat</div>
+
+                <div class="speech-row">
+                    <button type="button" class="speak-btn" id="mpSpeakPromptBtn">🔊 Dinle</button>
+                    <button type="button" class="speak-btn" id="mpSpeakPromptSlowBtn">🐢 Yavaş</button>
                 </div>
 
-                <div class="answer-box hidden" id="answerBox">
-                    <div class="lang-tag" id="answerLangTag">TÜRKÇE</div>
-                    <div class="answer-word" id="answerWord">kedi</div>
-                    <div class="speech-row" id="answerSpeechRow">
-                        <button type="button" class="speak-btn" id="speakAnswerBtn">🔊 Dinle</button>
-                        <button type="button" class="speak-btn" id="speakAnswerSlowBtn">🐢 Yavaş</button>
+                <!-- Sadece SORAN kişiye gösterilir; Bilmeye çalışana sunucudan bile gönderilmez -->
+                <div class="answer-box hidden" id="mpAnswerBox">
+                    <div class="lang-tag" id="mpAnswerLang">TÜRKÇE</div>
+                    <div class="answer-word" id="mpAnswerWord">kedi</div>
+                </div>
+            </div>
+
+            <!-- Soran kişinin butonları -->
+            <div class="action-grid hidden" id="mpAskerButtons">
+                <button type="button" class="btn btn-warning" id="mpRetryBtn">🔄 Tekrar Sor</button>
+                <button type="button" class="btn btn-success" id="mpKnownBtn">✅ Bildi!</button>
+            </div>
+
+            <!-- Tahmin eden kişinin bilgi kutusu -->
+            <div class="guesser-hint hidden" id="mpGuesserHint">
+                🗣️ Cevabını sesli söyle! Soran arkadaşın onaylayınca sonraki kelimeye geçilecek.
+            </div>
+        </main>
+
+        <!-- 4. TEK KİŞİLİK ÇALIŞMA EKRANI -->
+        <main id="studyView" class="hidden">
+            <div class="study-topbar">
+                <button type="button" class="back-btn" id="backHomeBtn">← Paketler</button>
+                <div class="study-label" id="studyTitle">Paket</div>
+                <div class="progress-counter" id="progressText">1 / 10</div>
+            </div>
+
+            <div class="progress-track">
+                <div class="progress-fill" id="progressBar"></div>
+            </div>
+
+            <!-- Kart Modu -->
+            <div id="cardModeArea">
+                <div class="word-card" id="flashcard">
+                    <div class="word-emoji" id="cardEmoji">🌟</div>
+                    <div class="lang-tag" id="questionLangTag">İNGİLİZCE</div>
+                    <div class="main-word" id="questionWord">cat</div>
+
+                    <div class="speech-row">
+                        <button type="button" class="speak-btn" id="speakQuestionBtn">🔊 Dinle</button>
+                        <button type="button" class="speak-btn" id="speakQuestionSlowBtn">🐢 Yavaş</button>
+                    </div>
+
+                    <div class="answer-box hidden" id="answerBox">
+                        <div class="lang-tag" id="answerLangTag">TÜRKÇE</div>
+                        <div class="answer-word" id="answerWord">kedi</div>
+                        <div class="speech-row">
+                            <button type="button" class="speak-btn" id="speakAnswerBtn">🔊 Dinle</button>
+                            <button type="button" class="speak-btn" id="speakAnswerSlowBtn">🐢 Yavaş</button>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <button type="button" class="btn btn-primary" id="revealBtn">👀 Cevabı Göster</button>
+                <button type="button" class="btn btn-primary" id="revealBtn">👀 Cevabı Göster</button>
 
-            <div class="action-grid hidden" id="judgeButtons">
-                <button type="button" class="btn btn-warning" id="retryBtn">🔄 Tekrar Sor</button>
-                <button type="button" class="btn btn-success" id="knewBtn">✅ Bildim!</button>
-            </div>
-        </div>
-
-        <!-- Test (4 Şıklı Quiz) Modu -->
-        <div id="quizModeArea" class="hidden">
-            <div class="word-card">
-                <div class="word-emoji" id="quizEmoji">🌟</div>
-                <div class="lang-tag" id="quizLangTag">İNGİLİZCE</div>
-                <div class="main-word" id="quizWord">cat</div>
-                <div class="speech-row" id="quizSpeechRow">
-                    <button type="button" class="speak-btn" id="speakQuizBtn">🔊 Dinle</button>
-                    <button type="button" class="speak-btn" id="speakQuizSlowBtn">🐢 Yavaş</button>
+                <div class="action-grid hidden" id="judgeButtons">
+                    <button type="button" class="btn btn-warning" id="retryBtn">🔄 Tekrar Sor</button>
+                    <button type="button" class="btn btn-success" id="knewBtn">✅ Bildim!</button>
                 </div>
             </div>
 
-            <div class="quiz-options" id="quizOptions"></div>
-        </div>
-    </main>
+            <!-- Test (4 Şıklı Quiz) Modu -->
+            <div id="quizModeArea" class="hidden">
+                <div class="word-card">
+                    <div class="word-emoji" id="quizEmoji">🌟</div>
+                    <div class="lang-tag" id="quizLangTag">İNGİLİZCE</div>
+                    <div class="main-word" id="quizWord">cat</div>
+                    <div class="speech-row">
+                        <button type="button" class="speak-btn" id="speakQuizBtn">🔊 Dinle</button>
+                        <button type="button" class="speak-btn" id="speakQuizSlowBtn">🐢 Yavaş</button>
+                    </div>
+                </div>
 
-    <!-- 3. BİTİŞ / KUTLAMA EKRANI -->
-    <main id="doneView" class="hidden">
-        <div class="done-card">
-            <div class="done-emoji">🏆</div>
-            <h2 class="done-title">Harikasın!</h2>
-            <p class="done-desc" id="doneSummary">Bugünün 10 kelimesini başarıyla tamamladın!</p>
-            <div class="done-actions">
-                <button type="button" class="btn btn-primary" id="restartSessionBtn">🔁 Tekrar Çalış</button>
-                <button type="button" class="btn btn-outline" id="doneHomeBtn">📅 Başka Gün Seç</button>
+                <div class="quiz-options" id="quizOptions"></div>
             </div>
-        </div>
-    </main>
+        </main>
+
+        <!-- 5. BİTİŞ / KUTLAMA EKRANI -->
+        <main id="doneView" class="hidden">
+            <div class="done-card">
+                <div class="done-emoji">🏆</div>
+                <h2 class="done-title">Harikasın!</h2>
+                <p class="done-desc" id="doneSummary">Paketi başarıyla tamamladın!</p>
+                <div class="done-actions" id="soloDoneActions">
+                    <button type="button" class="btn btn-primary" id="restartSessionBtn">🔁 Tekrar Çalış</button>
+                    <button type="button" class="btn btn-outline" id="doneHomeBtn">📦 Başka Paket Seç</button>
+                </div>
+                <div class="done-actions hidden" id="mpDoneActions">
+                    <button type="button" class="btn btn-primary" id="mpSwapRestartBtn">🔄 Rolleri Değiştir &amp; Tekrar Oyna</button>
+                    <button type="button" class="btn btn-accent" id="mpSameRestartBtn">🔁 Aynı Rollerle Tekrar Oyna</button>
+                    <button type="button" class="btn btn-outline" id="mpDoneHomeBtn">📦 Paketlere Dön</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <footer class="app-footer">
+        &copy; 2026 Kelime Kutusu &bull; Salih Manisalı. Tüm hakları saklıdır.
+    </footer>
 </div>
 
 <div class="toast hidden" id="toast"></div>

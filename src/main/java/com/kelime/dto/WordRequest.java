@@ -1,8 +1,8 @@
 package com.kelime.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.time.LocalDate;
 
 public record WordRequest(
         @NotBlank(message = "İngilizce kelime boş olamaz")
@@ -16,6 +16,7 @@ public record WordRequest(
         @Size(max = 16, message = "Emoji en fazla 16 karakter olabilir")
         String emoji,
 
-        LocalDate studyDate
+        @NotNull(message = "Paket seçilmelidir")
+        Long packId
 ) {
 }

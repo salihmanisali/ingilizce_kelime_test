@@ -1,14 +1,13 @@
 package com.kelime.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import java.time.LocalDate;
+import jakarta.validation.constraints.NotNull;
 
 public record BulkWordRequest(
         @NotBlank(message = "Kelime listesi boş olamaz")
         String text,
 
-        LocalDate startDate,
-
-        boolean autoSplitByDay
+        @NotNull(message = "Paket seçilmelidir")
+        Long packId
 ) {
 }

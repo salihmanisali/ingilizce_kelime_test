@@ -2,7 +2,7 @@
     "use strict";
 
     var adminPassword = sessionStorage.getItem("kelime_admin_pw") || "";
-    var allWords = [];
+    var allPacks = [];
 
     var toastTimer = null;
     function showToast(msg) {
@@ -15,14 +15,13 @@
         }, 2800);
     }
 
-    function todayIso() {
-        var now = new Date();
-        var y = now.getFullYear();
-        var m = String(now.getMonth() + 1);
-        if (m.length < 2) m = "0" + m;
-        var d = String(now.getDate());
-        if (d.length < 2) d = "0" + d;
-        return y + "-" + m + "-" + d;
+    function escapeHtml(str) {
+        if (!str) return "";
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
     }
 
     function apiFetch(url, options) {
@@ -47,8 +46,6 @@
         document.getElementById("loginCard").classList.add("hidden");
         document.getElementById("adminPanel").classList.remove("hidden");
         document.getElementById("logoutBtn").classList.remove("hidden");
-        document.getElementById("dateInput").value = todayIso();
-        document.getElementById("bulkDateInput").value = todayIso();
         refreshData();
     }
 
@@ -74,49 +71,129 @@
     }
 
     function refreshData() {
-        var selectedDate = document.getElementById("dateFilterSelect").value;
-        var wordsUrl = "/api/admin/words" + (selectedDate ? ("?date=" + encodeURIComponent(selectedDate)) : "");
+        var selectedFilter = document.getElementById("packFilterSelect").value;
+        var wordsUrl = "/api/admin/words" + (selectedFilter ? ("?packId=" + encodeURIComponent(selectedFilter)) : "");
 
         Promise.all([
-            apiFetch("/api/admin/dates"),
+            apiFetch("/api/admin/packs"),
             apiFetch(wordsUrl)
         ]).then(function (results) {
-            renderDateFilter(results[0] || [], selectedDate);
-            allWords = results[1] || [];
-            renderWordList(allWords);
+            allPacks = results[0] || [];
+            renderPackSelects(selectedFilter);
+            renderPackList(allPacks);
+            renderWordList(results[1] || []);
         }).catch(function (err) {
             showToast(err.message || "Veriler yüklenemedi.");
         });
     }
 
-    function renderDateFilter(dates, currentSelected) {
-        var select = document.getElementById("dateFilterSelect");
-        select.innerHTML = '<option value="">Tüm Günler</option>';
-        for (var i = 0; i < dates.length; i++) {
-            var d = dates[i];
-            var opt = document.createElement("option");
-            opt.value = d.date;
-            opt.textContent = d.date + (d.today ? " (Bugün)" : "") + " — " + d.count + " kelime";
-            if (d.date === currentSelected) {
-                opt.selected = true;
-            }
-            select.appendChild(opt);
+    function renderPackSelects(currentFilter) {
+        var wordSel = document.getElementById("wordPackSelect");
+        var bulkSel = document.getElementById("bulkPackSelect");
+        var filterSel = document.getElementById("packFilterSelect");
+
+        var prevWordPack = wordSel.value;
+        var prevBulkPack = bulkSel.value;
+
+        wordSel.innerHTML = "";
+        bulkSel.innerHTML = "";
+        filterSel.innerHTML = '<option value="">Tüm Paketler</option>';
+
+        for (var i = 0; i < allPacks.length; i++) {
+            var p = allPacks[i];
+            var label = (p.emoji ? p.emoji + " " : "") + p.name + " (" + p.wordCount + " kelime)";
+
+            var opt1 = document.createElement("option");
+            opt1.value = p.id;
+            opt1.textContent = label;
+            if (String(p.id) === prevWordPack) opt1.selected = true;
+            wordSel.appendChild(opt1);
+
+            var opt2 = document.createElement("option");
+            opt2.value = p.id;
+            opt2.textContent = label;
+            if (String(p.id) === prevBulkPack) opt2.selected = true;
+            bulkSel.appendChild(opt2);
+
+            var opt3 = document.createElement("option");
+            opt3.value = p.id;
+            opt3.textContent = label;
+            if (String(p.id) === currentFilter) opt3.selected = true;
+            filterSel.appendChild(opt3);
         }
     }
 
-    function escapeHtml(str) {
-        if (!str) return "";
-        return String(str)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;");
+    function renderPackList(packs) {
+        var list = document.getElementById("adminPackList");
+        list.innerHTML = "";
+        if (!packs.length) {
+            list.innerHTML = '<div class="empty-box">Henüz paket yok.</div>';
+            return;
+        }
+
+        for (var i = 0; i < packs.length; i++) {
+            (function (p) {
+                var row = document.createElement("div");
+                row.className = "word-row";
+                row.innerHTML =
+                    '<div class="word-row-info">' +
+                    '<div class="word-row-main">' + escapeHtml(p.emoji || "📦") + ' ' + escapeHtml(p.name) + '</div>' +
+                    '<div class="word-row-sub">' + p.wordCount + ' kelime • Sıra: ' + p.displayOrder + '</div>' +
+                    '</div>' +
+                    '<div class="word-row-actions">' +
+                    '<button type="button" class="mini-btn mini-edit">Düzenle</button>' +
+                    '<button type="button" class="mini-btn mini-delete">Sil</button>' +
+                    '</div>';
+
+                row.querySelector(".mini-edit").addEventListener("click", function () {
+                    startPackEdit(p);
+                });
+                row.querySelector(".mini-delete").addEventListener("click", function () {
+                    deletePack(p);
+                });
+                list.appendChild(row);
+            })(packs[i]);
+        }
+    }
+
+    function startPackEdit(pack) {
+        document.getElementById("editPackId").value = pack.id;
+        document.getElementById("packNameInput").value = pack.name;
+        document.getElementById("packEmojiInput").value = pack.emoji || "";
+        document.getElementById("packOrderInput").value = pack.displayOrder;
+        document.getElementById("packFormTitle").textContent = "✏️ Paketi Düzenle";
+        document.getElementById("savePackBtn").textContent = "Güncelle";
+        document.getElementById("cancelPackEditBtn").classList.remove("hidden");
+    }
+
+    function resetPackForm() {
+        document.getElementById("editPackId").value = "";
+        document.getElementById("packNameInput").value = "";
+        document.getElementById("packEmojiInput").value = "";
+        document.getElementById("packOrderInput").value = "";
+        document.getElementById("packFormTitle").textContent = "📦 Yeni Paket Oluştur";
+        document.getElementById("savePackBtn").textContent = "Paket Ekle";
+        document.getElementById("cancelPackEditBtn").classList.add("hidden");
+    }
+
+    function deletePack(pack) {
+        if (!confirm('"' + pack.name + '" paketini ve içindeki ' + pack.wordCount + ' kelimeyi silmek istiyor musunuz?')) {
+            return;
+        }
+        apiFetch("/api/admin/packs/" + pack.id, { method: "DELETE" })
+            .then(function () {
+                showToast("Paket silindi.");
+                refreshData();
+            })
+            .catch(function (err) {
+                showToast(err.message);
+            });
     }
 
     function renderWordList(words) {
         var list = document.getElementById("adminWordList");
         list.innerHTML = "";
-        if (!words || words.length === 0) {
+        if (!words.length) {
             list.innerHTML = '<div class="empty-box">Bu filtrede kelime yok.</div>';
             return;
         }
@@ -129,7 +206,7 @@
                 row.innerHTML =
                     '<div class="word-row-info">' +
                     '<div class="word-row-main">' + emojiPrefix + escapeHtml(w.english) + ' = ' + escapeHtml(w.turkish) + '</div>' +
-                    '<div class="word-row-sub">📅 ' + escapeHtml(w.studyDate) + '</div>' +
+                    '<div class="word-row-sub">📦 ' + escapeHtml(w.packName) + '</div>' +
                     '</div>' +
                     '<div class="word-row-actions">' +
                     '<button type="button" class="mini-btn mini-edit">Düzenle</button>' +
@@ -149,14 +226,14 @@
 
     function startEdit(word) {
         document.getElementById("editWordId").value = word.id;
+        document.getElementById("wordPackSelect").value = word.packId;
         document.getElementById("englishInput").value = word.english;
         document.getElementById("turkishInput").value = word.turkish;
         document.getElementById("emojiInput").value = word.emoji || "";
-        document.getElementById("dateInput").value = word.studyDate;
         document.getElementById("formTitle").textContent = "✏️ Kelimeyi Düzenle";
         document.getElementById("saveWordBtn").textContent = "Güncelle";
         document.getElementById("cancelEditBtn").classList.remove("hidden");
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        document.getElementById("wordForm").scrollIntoView({ behavior: "smooth" });
     }
 
     function resetEditForm() {
@@ -186,21 +263,55 @@
     // --- Event Listeners ---
     document.getElementById("loginForm").addEventListener("submit", function (e) {
         e.preventDefault();
-        var pw = document.getElementById("adminPasswordInput").value;
-        verifyAndLogin(pw);
+        verifyAndLogin(document.getElementById("adminPasswordInput").value);
     });
 
     document.getElementById("logoutBtn").addEventListener("click", showLogin);
+    document.getElementById("cancelPackEditBtn").addEventListener("click", resetPackForm);
     document.getElementById("cancelEditBtn").addEventListener("click", resetEditForm);
+
+    document.getElementById("evictCacheBtn").addEventListener("click", function () {
+        apiFetch("/api/admin/cache/evict", { method: "POST" })
+            .then(function (res) {
+                showToast(res.message || "Önbellek temizlendi!");
+                refreshData();
+            })
+            .catch(function (err) {
+                showToast(err.message);
+            });
+    });
+
+    document.getElementById("packForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var id = document.getElementById("editPackId").value;
+        var orderRaw = document.getElementById("packOrderInput").value;
+        var payload = {
+            name: document.getElementById("packNameInput").value.trim(),
+            emoji: document.getElementById("packEmojiInput").value.trim(),
+            displayOrder: orderRaw ? parseInt(orderRaw, 10) : null
+        };
+
+        var req = id
+            ? apiFetch("/api/admin/packs/" + id, { method: "PUT", body: JSON.stringify(payload) })
+            : apiFetch("/api/admin/packs", { method: "POST", body: JSON.stringify(payload) });
+
+        req.then(function () {
+            showToast(id ? "Paket güncellendi!" : "Paket oluşturuldu!");
+            resetPackForm();
+            refreshData();
+        }).catch(function (err) {
+            showToast(err.message);
+        });
+    });
 
     document.getElementById("wordForm").addEventListener("submit", function (e) {
         e.preventDefault();
         var id = document.getElementById("editWordId").value;
         var payload = {
+            packId: parseInt(document.getElementById("wordPackSelect").value, 10),
             english: document.getElementById("englishInput").value.trim(),
             turkish: document.getElementById("turkishInput").value.trim(),
-            emoji: document.getElementById("emojiInput").value.trim(),
-            studyDate: document.getElementById("dateInput").value
+            emoji: document.getElementById("emojiInput").value.trim()
         };
 
         var req = id
@@ -219,9 +330,8 @@
     document.getElementById("bulkForm").addEventListener("submit", function (e) {
         e.preventDefault();
         var payload = {
-            text: document.getElementById("bulkText").value,
-            startDate: document.getElementById("bulkDateInput").value,
-            autoSplitByDay: document.getElementById("autoSplitCheckbox").checked
+            packId: parseInt(document.getElementById("bulkPackSelect").value, 10),
+            text: document.getElementById("bulkText").value
         };
         apiFetch("/api/admin/words/bulk", { method: "POST", body: JSON.stringify(payload) })
             .then(function (res) {
@@ -234,9 +344,8 @@
             });
     });
 
-    document.getElementById("dateFilterSelect").addEventListener("change", refreshData);
+    document.getElementById("packFilterSelect").addEventListener("change", refreshData);
 
-    // Auto-login if password already saved in sessionStorage
     if (adminPassword) {
         verifyAndLogin(adminPassword);
     }

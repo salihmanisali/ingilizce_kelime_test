@@ -6,23 +6,21 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-import java.time.LocalDate;
 import java.util.List;
 
 public interface WordRepository extends JpaRepository<Word, Long> {
 
-    List<Word> findByStudyDateOrderByIdAsc(LocalDate studyDate);
+    List<Word> findByPackIdOrderByIdAsc(Long packId);
 
-    @Cacheable(value = CacheConfig.REVIEW_POOL, key = "#date")
-    List<Word> findByStudyDateLessThanEqualOrderByStudyDateDescIdAsc(LocalDate date);
+    List<Word> findAllByOrderByPackDisplayOrderAscPackIdAscIdAsc();
 
-    List<Word> findAllByOrderByStudyDateDescIdAsc();
+    @Cacheable(value = CacheConfig.REVIEW_POOL, key = "'all'")
+    List<Word> findAllByOrderByIdAsc();
 
-    long countByStudyDate(LocalDate studyDate);
+    long countByPackId(Long packId);
 
-    @Query("SELECT w.studyDate, COUNT(w) FROM Word w WHERE w.studyDate <= :maxDate GROUP BY w.studyDate ORDER BY w.studyDate DESC")
-    List<Object[]> findDateCountsUpTo(LocalDate maxDate);
+    void deleteByPackId(Long packId);
 
-    @Query("SELECT w.studyDate, COUNT(w) FROM Word w GROUP BY w.studyDate ORDER BY w.studyDate DESC")
-    List<Object[]> findAllDateCounts();
+    @Query("SELECT w.pack.id, COUNT(w) FROM Word w GROUP BY w.pack.id")
+    List<Object[]> findWordCountsByPack();
 }
