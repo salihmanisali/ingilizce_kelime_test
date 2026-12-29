@@ -187,6 +187,13 @@ body {
 }
 
 /* Pack Cards on Home View */
+.install-btn {
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 2px solid var(--primary);
+    margin-bottom: 10px;
+}
+
 .review-btn {
     margin-bottom: 16px;
 }

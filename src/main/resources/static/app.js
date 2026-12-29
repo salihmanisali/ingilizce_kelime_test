@@ -834,4 +834,41 @@
         }
         joinRoomByToken(joinToken);
     }
+
+    // --- PWA Service Worker & Install Prompt ---
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+            navigator.serviceWorker.register("/sw.js").catch(function () {});
+        });
+    }
+
+    var deferredInstallPrompt = null;
+    var installBtn = document.getElementById("installAppBtn");
+
+    window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (installBtn) {
+            installBtn.classList.remove("hidden");
+        }
+    });
+
+    if (installBtn) {
+        installBtn.addEventListener("click", function () {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.then(function () {
+                deferredInstallPrompt = null;
+                installBtn.classList.add("hidden");
+            }).catch(function () {});
+        });
+    }
+
+    window.addEventListener("appinstalled", function () {
+        deferredInstallPrompt = null;
+        if (installBtn) {
+            installBtn.classList.add("hidden");
+        }
+        showToast("Uygulama ana ekrana yüklendi! 🎉");
+    });
 })();
