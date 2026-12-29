@@ -12,7 +12,7 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="/style.css?v=4">
+    <link rel="stylesheet" href="/style.css?v=5">
 </head>
 <body>
 <div class="app-container">
@@ -90,17 +90,12 @@
             <div class="word-card">
                 <div class="word-emoji" id="mpEmoji">🌟</div>
                 <div class="lang-tag" id="mpPromptLang">İNGİLİZCE</div>
-                <div class="main-word" id="mpPromptWord">cat</div>
-
-                <div class="speech-row">
-                    <button type="button" class="speak-btn" id="mpSpeakPromptBtn">🔊 Dinle</button>
-                    <button type="button" class="speak-btn" id="mpSpeakPromptSlowBtn">🐢 Yavaş</button>
-                </div>
+                <div class="main-word speakable-word" id="mpPromptWord" role="button" tabindex="0" title="Seslendirmek için dokun">cat</div>
 
                 <!-- Sadece SORAN kişiye gösterilir; Bilmeye çalışana sunucudan bile gönderilmez -->
                 <div class="answer-box hidden" id="mpAnswerBox">
                     <div class="lang-tag" id="mpAnswerLang">TÜRKÇE</div>
-                    <div class="answer-word" id="mpAnswerWord">kedi</div>
+                    <div class="answer-word speakable-word" id="mpAnswerWord" role="button" tabindex="0" title="Seslendirmek için dokun">kedi</div>
                 </div>
             </div>
 
@@ -133,20 +128,11 @@
                 <div class="word-card" id="flashcard">
                     <div class="word-emoji" id="cardEmoji">🌟</div>
                     <div class="lang-tag" id="questionLangTag">İNGİLİZCE</div>
-                    <div class="main-word" id="questionWord">cat</div>
-
-                    <div class="speech-row">
-                        <button type="button" class="speak-btn" id="speakQuestionBtn">🔊 Dinle</button>
-                        <button type="button" class="speak-btn" id="speakQuestionSlowBtn">🐢 Yavaş</button>
-                    </div>
+                    <div class="main-word speakable-word" id="questionWord" role="button" tabindex="0" title="Seslendirmek için dokun">cat</div>
 
                     <div class="answer-box hidden" id="answerBox">
                         <div class="lang-tag" id="answerLangTag">TÜRKÇE</div>
-                        <div class="answer-word" id="answerWord">kedi</div>
-                        <div class="speech-row">
-                            <button type="button" class="speak-btn" id="speakAnswerBtn">🔊 Dinle</button>
-                            <button type="button" class="speak-btn" id="speakAnswerSlowBtn">🐢 Yavaş</button>
-                        </div>
+                        <div class="answer-word speakable-word" id="answerWord" role="button" tabindex="0" title="Seslendirmek için dokun">kedi</div>
                     </div>
                 </div>
 
@@ -163,11 +149,7 @@
                 <div class="word-card">
                     <div class="word-emoji" id="quizEmoji">🌟</div>
                     <div class="lang-tag" id="quizLangTag">İNGİLİZCE</div>
-                    <div class="main-word" id="quizWord">cat</div>
-                    <div class="speech-row">
-                        <button type="button" class="speak-btn" id="speakQuizBtn">🔊 Dinle</button>
-                        <button type="button" class="speak-btn" id="speakQuizSlowBtn">🐢 Yavaş</button>
-                    </div>
+                    <div class="main-word speakable-word" id="quizWord" role="button" tabindex="0" title="Seslendirmek için dokun">cat</div>
                 </div>
 
                 <div class="quiz-options" id="quizOptions"></div>
@@ -208,6 +190,6 @@
 
 <div class="toast hidden" id="toast"></div>
 
-<script src="/app.js?v=4"></script>
+<script src="/app.js?v=5"></script>
 </body>
 </html>

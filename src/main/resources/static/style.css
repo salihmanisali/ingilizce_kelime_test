@@ -485,6 +485,20 @@ body {
     line-height: 1.2;
 }
 
+.speakable-word {
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    padding: 6px 14px;
+    border-radius: 14px;
+    transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+.speakable-word:active {
+    transform: scale(0.96);
+    background: var(--primary-soft);
+}
+
 .answer-box {
     margin-top: 10px;
     padding-top: 14px;

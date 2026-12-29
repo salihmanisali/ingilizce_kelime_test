@@ -764,15 +764,15 @@
     document.getElementById("mpSwapRestartBtn").addEventListener("click", function () { restartRoom(true); });
     document.getElementById("mpSameRestartBtn").addEventListener("click", function () { restartRoom(false); });
 
-    document.getElementById("mpSpeakPromptBtn").addEventListener("click", function () {
+    document.getElementById("mpPromptWord").addEventListener("click", function () {
         if (!state.roomState || !state.roomState.currentCard) return;
         var c = state.roomState.currentCard;
         speakText(c.prompt, c.promptLang, 0.85);
     });
-    document.getElementById("mpSpeakPromptSlowBtn").addEventListener("click", function () {
+    document.getElementById("mpAnswerWord").addEventListener("click", function () {
         if (!state.roomState || !state.roomState.currentCard) return;
         var c = state.roomState.currentCard;
-        speakText(c.prompt, c.promptLang, 0.55);
+        if (c.answer) speakText(c.answer, c.answerLang, 0.85);
     });
 
     document.getElementById("backHomeBtn").addEventListener("click", function () {
@@ -783,35 +783,20 @@
     document.getElementById("knewBtn").addEventListener("click", markKnew);
     document.getElementById("retryBtn").addEventListener("click", markRetry);
 
-    document.getElementById("speakQuestionBtn").addEventListener("click", function () {
+    document.getElementById("questionWord").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         speakText(pa.promptText, pa.promptLang, 0.85);
     });
-    document.getElementById("speakQuestionSlowBtn").addEventListener("click", function () {
-        if (!state.currentWord) return;
-        var pa = getPromptAndAnswer(state.currentWord);
-        speakText(pa.promptText, pa.promptLang, 0.55);
-    });
-    document.getElementById("speakAnswerBtn").addEventListener("click", function () {
+    document.getElementById("answerWord").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         speakText(pa.answerText, pa.answerLang, 0.85);
     });
-    document.getElementById("speakAnswerSlowBtn").addEventListener("click", function () {
-        if (!state.currentWord) return;
-        var pa = getPromptAndAnswer(state.currentWord);
-        speakText(pa.answerText, pa.answerLang, 0.55);
-    });
-    document.getElementById("speakQuizBtn").addEventListener("click", function () {
+    document.getElementById("quizWord").addEventListener("click", function () {
         if (!state.currentWord) return;
         var pa = getPromptAndAnswer(state.currentWord);
         speakText(pa.promptText, pa.promptLang, 0.85);
-    });
-    document.getElementById("speakQuizSlowBtn").addEventListener("click", function () {
-        if (!state.currentWord) return;
-        var pa = getPromptAndAnswer(state.currentWord);
-        speakText(pa.promptText, pa.promptLang, 0.55);
     });
 
     document.getElementById("restartSessionBtn").addEventListener("click", function () {
