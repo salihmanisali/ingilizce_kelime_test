@@ -1,11 +1,11 @@
-const CACHE_NAME = "kelime-kutusu-v3";
-const DATA_CACHE = "kelime-kutusu-data-v3";
+const CACHE_NAME = "kelime-kutusu-v4";
+const DATA_CACHE = "kelime-kutusu-data-v4";
 
 const APP_SHELL = [
     "/",
     "/index.html",
-    "/style.css?v=3",
-    "/app.js?v=3",
+    "/style.css?v=4",
+    "/app.js?v=4",
     "/manifest.json",
     "/icons/icon-192.png",
     "/icons/icon-512.png",

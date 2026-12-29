@@ -12,7 +12,7 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="/style.css?v=3">
+    <link rel="stylesheet" href="/style.css?v=4">
 </head>
 <body>
 <div class="app-container">
@@ -43,8 +43,8 @@
 
         <!-- 1. ANA EKRAN (TÜM PAKETLER) -->
         <main id="homeView">
-            <button type="button" class="btn install-btn hidden" id="installAppBtn">
-                📲 Uygulamayı Telefona Yükle
+            <button type="button" class="btn install-btn" id="installAppBtn">
+                📲 Telefona Yükle
             </button>
 
             <button type="button" class="btn btn-accent review-btn" id="startReviewBtn">
@@ -198,8 +198,16 @@
     </footer>
 </div>
 
+<div class="modal-backdrop hidden" id="installGuideModal" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
+    <div class="modal-card">
+        <h3 class="modal-title" id="installGuideTitle">📲 Telefona Nasıl Yüklenir?</h3>
+        <div class="modal-body" id="installGuideBody"></div>
+        <button type="button" class="btn btn-primary" id="closeInstallGuideBtn">Tamam</button>
+    </div>
+</div>
+
 <div class="toast hidden" id="toast"></div>
 
-<script src="/app.js?v=3"></script>
+<script src="/app.js?v=4"></script>
 </body>
 </html>

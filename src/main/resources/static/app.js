@@ -844,23 +844,72 @@
 
     var deferredInstallPrompt = null;
     var installBtn = document.getElementById("installAppBtn");
+    var installGuideModal = document.getElementById("installGuideModal");
+    var installGuideBody = document.getElementById("installGuideBody");
+    var closeInstallGuideBtn = document.getElementById("closeInstallGuideBtn");
+
+    var isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+        || window.navigator.standalone === true;
+
+    if (isStandalone && installBtn) {
+        installBtn.classList.add("hidden");
+    }
 
     window.addEventListener("beforeinstallprompt", function (e) {
         e.preventDefault();
         deferredInstallPrompt = e;
-        if (installBtn) {
+        if (installBtn && !isStandalone) {
             installBtn.classList.remove("hidden");
         }
     });
 
+    function showInstallGuide() {
+        if (!installGuideModal || !installGuideBody) return;
+        var ua = navigator.userAgent || "";
+        var isIos = /iPhone|iPad|iPod/i.test(ua);
+
+        if (isIos) {
+            installGuideBody.innerHTML =
+                "<ol>" +
+                "<li>Safari ekranının altındaki <strong>Paylaş (⬆️)</strong> butonuna dokunun.</li>" +
+                "<li>Aşağı kaydırıp <strong>\"Ana Ekrana Ekle\"</strong> seçeneğine dokunun.</li>" +
+                "<li>Sağ üstten <strong>\"Ekle\"</strong> diyerek tamamlayın.</li>" +
+                "</ol>";
+        } else {
+            installGuideBody.innerHTML =
+                "<ol>" +
+                "<li>Tarayıcının sağ üstündeki <strong>⋮ (üç nokta)</strong> menüsüne dokunun.</li>" +
+                "<li><strong>\"Ana ekrana ekle\"</strong> veya <strong>\"Uygulamayı yükle\"</strong> seçeneğine dokunun.</li>" +
+                "<li>Açılan pencerede <strong>\"Ekle / Yükle\"</strong> diyerek tamamlayın.</li>" +
+                "</ol>";
+        }
+        installGuideModal.classList.remove("hidden");
+    }
+
     if (installBtn) {
         installBtn.addEventListener("click", function () {
-            if (!deferredInstallPrompt) return;
-            deferredInstallPrompt.prompt();
-            deferredInstallPrompt.userChoice.then(function () {
-                deferredInstallPrompt = null;
-                installBtn.classList.add("hidden");
-            }).catch(function () {});
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                deferredInstallPrompt.userChoice.then(function (choice) {
+                    deferredInstallPrompt = null;
+                    if (choice && choice.outcome === "accepted") {
+                        installBtn.classList.add("hidden");
+                    }
+                }).catch(function () {});
+            } else {
+                showInstallGuide();
+            }
+        });
+    }
+
+    if (closeInstallGuideBtn && installGuideModal) {
+        closeInstallGuideBtn.addEventListener("click", function () {
+            installGuideModal.classList.add("hidden");
+        });
+        installGuideModal.addEventListener("click", function (e) {
+            if (e.target === installGuideModal) {
+                installGuideModal.classList.add("hidden");
+            }
         });
     }
 
